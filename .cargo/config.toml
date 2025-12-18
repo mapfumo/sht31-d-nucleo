@@ -1,0 +1,43 @@
+# .cargo/config.toml - Cargo configuration for embedded ARM targets
+#
+# This file configures how Cargo builds and runs the project
+# for ARM Cortex-M microcontrollers.
+
+# === TARGET CONFIGURATION ===
+# Applied to all ARM bare-metal targets (no operating system)
+[target.'cfg(all(target_arch = "arm", target_os = "none"))']
+
+# Runner: The program used to flash and run the binary on the target
+# probe-rs: Modern replacement for probe-run (actively maintained)
+runner = "probe-rs run --chip STM32F446RETx"
+# --chip: Specifies the exact microcontroller model
+# probe-rs will:
+# 1. Flash the binary to the chip
+# 2. Reset the chip
+# 3. Attach a debugger
+# 4. Show RTT (Real-Time Transfer) output and defmt logs
+
+# Linker flags passed to the Rust compiler
+rustflags = [
+  "-C", "link-arg=-Tlink.x",  # Use link.x from cortex-m-rt crate
+]
+# link.x: Defines memory sections, interrupt vectors, and startup code
+# It works together with memory.x to create the final binary layout
+
+# === DEFAULT BUILD TARGET ===
+# When you run 'cargo build', it will use this target automatically
+[build]
+target = "thumbv7em-none-eabihf"
+# Breakdown:
+# - thumbv7em: ARMv7E-M architecture (Cortex-M4/M7)
+# - none: No operating system (bare metal)
+# - eabihf: Hardware floating-point support (FPU)
+# This matches the STM32F446RET6 which has a Cortex-M4F with FPU @ 180 MHz
+
+# === ENVIRONMENT VARIABLES ===
+# These are set during the build process
+[env]
+DEFMT_LOG = "info"
+# Controls logging level for defmt (deferred formatting library)
+# Levels: trace, debug, info, warn, error
+# Even though we don't use defmt in this project, probe-rs expects it

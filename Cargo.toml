@@ -1,0 +1,68 @@
+# Cargo.toml - Project configuration file for sht31-d-nucleo
+#
+# This file defines the project metadata, dependencies, and build profiles
+# for the embedded Rust application.
+
+[package]
+name = "sht31-d-nucleo"      # Project name (used for binary output)
+version = "0.1.0"             # Semantic version
+edition = "2021"              # Rust edition (2021 is latest stable)
+
+[dependencies]
+# === CORE EMBEDDED RUNTIME ===
+# These crates provide the fundamental runtime for ARM Cortex-M microcontrollers
+
+cortex-m = "0.7"              # Low-level access to Cortex-M processor features
+cortex-m-rt = "0.7"           # Runtime support (startup code, exception handling, entry point)
+panic-halt = "0.2"            # Simple panic handler that halts on panic (no unwinding)
+
+# === HARDWARE ABSTRACTION LAYER (HAL) ===
+# Provides high-level APIs for STM32F4 peripherals (GPIO, I2C, timers, etc.)
+
+stm32f4xx-hal = { version = "=0.23.0", features = ["stm32f401"] }
+# CRITICAL: The '=' prefix pins to EXACT version 0.23.0
+# Why? Different HAL versions have incompatible APIs and different embedded-hal versions
+# Feature "stm32f401" enables support for the STM32F401RE chip specifically
+
+# === EMBEDDED HAL TRAITS ===
+# Define standard interfaces for embedded peripherals (I2C, SPI, GPIO, etc.)
+
+embedded-hal = "1.0"          # Version 1.0 traits (newer API)
+embedded-hal-02 = { package = "embedded-hal", version = "0.2.7" }
+# IMPORTANT: We need BOTH versions because:
+# - stm32f4xx-hal 0.23 uses embedded-hal 1.0 internally
+# - shared-bus 0.3 still uses embedded-hal 0.2 traits
+# - We rename 0.2.7 as "embedded-hal-02" to avoid naming conflicts
+# This allows us to use shared-bus (0.2) with the newer HAL (1.0)
+
+# === DISPLAY AND GRAPHICS ===
+ssd1306 = "0.8"               # Driver for SSD1306 OLED display
+                              # CRITICAL: Must use 0.8, not 0.9 (0.9 has trait conflicts)
+embedded-graphics = "0.8"     # 2D graphics library for embedded displays
+                              # Provides drawing primitives, text rendering, shapes
+
+# === UTILITIES ===
+heapless = "0.8"              # Data structures without heap allocation (stack only)
+                              # We use heapless::String for text formatting without malloc
+shared-bus = "0.3"            # Allows multiple devices to share the same I2C/SPI bus
+                              # Uses NullMutex (no locking overhead in single-threaded context)
+
+# === BUILD PROFILES ===
+# These control how the compiler optimizes your code
+
+[profile.release]
+debug = true                  # Include debug symbols even in release builds
+                              # Helps with debugging without affecting runtime performance
+lto = true                    # Link-Time Optimization: enables cross-crate optimization
+                              # Makes binary smaller and faster but increases compile time
+opt-level = "s"               # Optimize for size ("s" = size, "z" = aggressive size)
+                              # Embedded systems have limited flash, so we prioritize small binaries
+
+# === TARGET-SPECIFIC DEPENDENCIES ===
+# Only applied when compiling for ARM targets
+
+[target.'cfg(target_arch = "arm")'.dependencies]
+num-traits = { version = "0.2", default-features = false, features = ["libm"] }
+# Provides math traits (Float, etc.) for no_std environments
+# The "libm" feature enables software-based floating point math
+# This resolves trait conflicts when using floating point operations
